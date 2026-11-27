@@ -21,7 +21,8 @@
     h1 { font-size: 2.5rem; margin: 0; }
     h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
     .sous-titre { color: #9fb3c8; margin: 0.25rem 0 2rem; }
-    button {
+    button, a.bouton {
+      display: inline-block;
       font-size: 1.1rem;
       padding: 0.9rem 1.5rem;
       border: none;
@@ -30,6 +31,8 @@
       color: #fff;
       cursor: pointer;
       margin-top: 0.75rem;
+      text-decoration: none;
+      font-family: inherit;
     }
     button.secondaire { background: transparent; color: #9fb3c8; border: 1px solid #3a4a5a; font-size: 0.9rem; padding: 0.6rem 1rem; margin-top: 2rem; }
     textarea {
@@ -57,10 +60,15 @@
     code.bloc { display: block; text-align: left; word-break: break-all; margin-top: 0.75rem; color: #9fb3c8; }
     .aide, .test { color: #9fb3c8; font-size: 0.9rem; line-height: 1.4; }
     .message { color: #ff8a80; min-height: 1.2rem; }
-    .resultat { font-weight: 600; min-height: 1.4rem; margin-top: 0.75rem; }
+    .resultat { font-weight: 600; min-height: 1.4rem; margin-top: 0.75rem; line-height: 1.4; }
     .resultat.ok { color: #7bd88f; }
     .resultat.ko { color: #ff8a80; }
-    details { text-align: left; margin-top: 1rem; color: #9fb3c8; font-size: 0.85rem; }
+    .resultat.alerte { color: #ffcc66; }
+    .partage { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .partage button.secondaire { margin-top: 0; }
+    .code-demande { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; }
+    details { text-align: left; margin-top: 1.5rem; color: #9fb3c8; font-size: 0.85rem; }
+    details summary { cursor: pointer; }
     code { word-break: break-all; font-size: 0.75rem; }
   </style>
 </head>
@@ -69,53 +77,102 @@
     <h1>Veriq</h1>
     <p class="sous-titre">Le cadenas des personnes</p>
 
-    <section id="ecran-creation" hidden>
-      <p>Tu n'as pas encore de Veriq. Cr&eacute;e le tien : une cl&eacute; secr&egrave;te est fabriqu&eacute;e et gard&eacute;e dans ce t&eacute;l&eacute;phone.</p>
-      <button id="bouton-creer">Cr&eacute;er mon Veriq</button>
-    </section>
+    <div id="ecran-accueil" hidden>
+      <section id="ecran-creation" hidden>
+        <p>Tu n'as pas encore de Veriq. Cr&eacute;e le tien : une cl&eacute; secr&egrave;te est fabriqu&eacute;e et gard&eacute;e dans ce t&eacute;l&eacute;phone.</p>
+        <button id="bouton-creer">Cr&eacute;er mon Veriq</button>
+      </section>
 
-    <section id="ecran-cle" hidden>
-      <p>Ton Veriq est cr&eacute;&eacute;. Voici ton empreinte :</p>
-      <p id="empreinte" class="empreinte"></p>
-      <p class="aide">Cette empreinte identifie ta cl&eacute; publique. Elle est unique : personne d'autre n'a la m&ecirc;me.</p>
-      <details>
-        <summary>Voir ma cl&eacute; publique</summary>
-        <code id="cle-publique"></code>
-      </details>
+      <section id="ecran-cle" hidden>
+        <p>Ton Veriq est cr&eacute;&eacute;. Voici ton empreinte :</p>
+        <p id="empreinte" class="empreinte"></p>
+        <p class="aide">Cette empreinte identifie ta cl&eacute; publique. Elle est unique : personne d'autre n'a la m&ecirc;me.</p>
+        <details>
+          <summary>Voir ma cl&eacute; publique</summary>
+          <code id="cle-publique"></code>
+        </details>
+      </section>
 
-      <h2>Signer un message</h2>
-      <textarea id="message-a-signer" rows="3" placeholder="&Eacute;cris un message &agrave; signer"></textarea>
-      <button id="bouton-signer">Signer</button>
-      <code id="resultat-signature" class="bloc"></code>
+      <section id="bloc-verifier">
+        <h2>V&eacute;rifier quelqu'un</h2>
+        <p class="aide">Cr&eacute;e une demande de preuve et envoie-la par WhatsApp. La personne n'a rien &agrave; installer.</p>
+        <button id="bouton-defi">Cr&eacute;er une demande de preuve</button>
+        <div id="zone-defi-partage" class="partage"></div>
+      </section>
 
-      <h2>V&eacute;rifier une signature</h2>
-      <label for="verif-message">Message</label>
-      <textarea id="verif-message" rows="2"></textarea>
-      <label for="verif-signature">Signature</label>
-      <textarea id="verif-signature" rows="3" class="mono"></textarea>
-      <label for="verif-cle">Cl&eacute; publique du signataire</label>
-      <textarea id="verif-cle" rows="3" class="mono"></textarea>
-      <button id="bouton-verifier">V&eacute;rifier</button>
-      <p id="resultat-verification" class="resultat"></p>
+      <section id="atelier" hidden>
+        <details>
+          <summary>Atelier de signature (test)</summary>
+          <h2>Signer un message</h2>
+          <textarea id="message-a-signer" rows="3" placeholder="&Eacute;cris un message &agrave; signer"></textarea>
+          <button id="bouton-signer">Signer</button>
+          <code id="resultat-signature" class="bloc"></code>
 
-      <button id="bouton-supprimer" class="secondaire">Supprimer mon Veriq</button>
-    </section>
+          <h2>V&eacute;rifier une signature</h2>
+          <label for="verif-message">Message</label>
+          <textarea id="verif-message" rows="2"></textarea>
+          <label for="verif-signature">Signature</label>
+          <textarea id="verif-signature" rows="3" class="mono"></textarea>
+          <label for="verif-cle">Cl&eacute; publique du signataire</label>
+          <textarea id="verif-cle" rows="3" class="mono"></textarea>
+          <button id="bouton-verifier">V&eacute;rifier</button>
+          <p id="resultat-verification" class="resultat"></p>
+        </details>
+        <button id="bouton-supprimer" class="secondaire">Supprimer mon Veriq</button>
+      </section>
+    </div>
+
+    <div id="ecran-defi" hidden>
+      <h2>On te demande une preuve</h2>
+      <p>Quelqu'un veut v&eacute;rifier que c'est bien toi.</p>
+      <p>Demande <span id="code-demande" class="code-demande"></span></p>
+      <div id="zone-creation-b" hidden>
+        <p class="aide">Pour r&eacute;pondre, tu as besoin d'un Veriq. &Ccedil;a prend quelques secondes : une cl&eacute; secr&egrave;te est fabriqu&eacute;e et gard&eacute;e dans ce t&eacute;l&eacute;phone.</p>
+        <button id="bouton-creer-b">Cr&eacute;er mon Veriq</button>
+      </div>
+      <button id="bouton-prouver" hidden>Je prouve que c'est moi</button>
+      <div id="zone-reponse-partage" class="partage"></div>
+      <button id="bouton-retour-b" class="secondaire">Retour &agrave; l'accueil</button>
+    </div>
+
+    <div id="ecran-reponse" hidden>
+      <h2>R&eacute;ponse re&ccedil;ue</h2>
+      <p id="resultat-a" class="resultat"></p>
+      <p id="empreinte-a" class="empreinte" hidden></p>
+      <p id="aide-a" class="aide"></p>
+      <button id="bouton-retour-a" class="secondaire">Retour &agrave; l'accueil</button>
+    </div>
 
     <p id="message" class="message"></p>
     <p class="test">Version de test : ta cl&eacute; secr&egrave;te est gard&eacute;e dans ce navigateur, sans protection mat&eacute;rielle. Ne vide pas les donn&eacute;es du navigateur, sinon tu perds ton Veriq.</p>
   </main>
 
   <script type="module">
-    import init, { creer_cle, cle_publique, empreinte, signer, verifier } from "./pkg/veriq.js";
+    import init, {
+      creer_cle, cle_publique, empreinte, signer, verifier,
+      nouveau_defi, repondre_defi, verifier_reponse
+    } from "./pkg/veriq.js";
 
     const NOM_CLE = "veriq_cle_secrete";
+    const NOM_DEFIS = "veriq_defis";
+    const DUREE_DEFI_MS = 60 * 60 * 1000;
+    const BASE = location.origin + location.pathname;
+
+    const ecrans = {
+      accueil: document.getElementById("ecran-accueil"),
+      defi: document.getElementById("ecran-defi"),
+      reponse: document.getElementById("ecran-reponse")
+    };
     const ecranCreation = document.getElementById("ecran-creation");
     const ecranCle = document.getElementById("ecran-cle");
+    const atelier = document.getElementById("atelier");
     const zoneEmpreinte = document.getElementById("empreinte");
     const zonePublique = document.getElementById("cle-publique");
     const zoneMessage = document.getElementById("message");
     const boutonCreer = document.getElementById("bouton-creer");
     const boutonSupprimer = document.getElementById("bouton-supprimer");
+    const boutonDefi = document.getElementById("bouton-defi");
+    const zoneDefiPartage = document.getElementById("zone-defi-partage");
     const champMessage = document.getElementById("message-a-signer");
     const boutonSigner = document.getElementById("bouton-signer");
     const zoneSignature = document.getElementById("resultat-signature");
@@ -124,7 +181,18 @@
     const champVerifCle = document.getElementById("verif-cle");
     const boutonVerifier = document.getElementById("bouton-verifier");
     const zoneVerification = document.getElementById("resultat-verification");
+    const codeDemande = document.getElementById("code-demande");
+    const zoneCreationB = document.getElementById("zone-creation-b");
+    const boutonCreerB = document.getElementById("bouton-creer-b");
+    const boutonProuver = document.getElementById("bouton-prouver");
+    const zoneReponsePartage = document.getElementById("zone-reponse-partage");
+    const boutonRetourB = document.getElementById("bouton-retour-b");
+    const resultatA = document.getElementById("resultat-a");
+    const empreinteA = document.getElementById("empreinte-a");
+    const aideA = document.getElementById("aide-a");
+    const boutonRetourA = document.getElementById("bouton-retour-a");
 
+    /* ---------- Stockage dans le navigateur ---------- */
     function lireCle() {
       try { return localStorage.getItem(NOM_CLE); } catch (e) { return null; }
     }
@@ -133,6 +201,37 @@
     }
     function effacerCle() {
       try { localStorage.removeItem(NOM_CLE); } catch (e) {}
+    }
+    function lireDefis() {
+      try {
+        const brut = localStorage.getItem(NOM_DEFIS);
+        const defis = brut ? JSON.parse(brut) : {};
+        const maintenant = Date.now();
+        const valides = {};
+        for (const [nonce, instant] of Object.entries(defis)) {
+          if (maintenant - instant < DUREE_DEFI_MS) { valides[nonce] = instant; }
+        }
+        return valides;
+      } catch (e) { return {}; }
+    }
+    function ecrireDefis(defis) {
+      try { localStorage.setItem(NOM_DEFIS, JSON.stringify(defis)); } catch (e) {}
+    }
+
+    /* ---------- Outils d'affichage ---------- */
+    function messageErreur(e) {
+      return String((e && e.message) || e);
+    }
+
+    function montrer(nom) {
+      for (const [n, element] of Object.entries(ecrans)) {
+        element.hidden = (n !== nom);
+      }
+    }
+
+    function codeCourt(nonce) {
+      const debut = nonce.slice(0, 8).toUpperCase();
+      return debut.slice(0, 4) + "-" + debut.slice(4);
     }
 
     function viderAtelier() {
@@ -144,8 +243,53 @@
       zoneVerification.className = "resultat";
     }
 
-    function rafraichir() {
-      zoneMessage.textContent = "";
+    function remplirPartage(zone, introWhatsApp, lien, texteAide) {
+      zone.textContent = "";
+      const aide = document.createElement("p");
+      aide.className = "aide";
+      aide.textContent = texteAide;
+      const bloc = document.createElement("code");
+      bloc.className = "bloc";
+      bloc.textContent = lien;
+      const whatsapp = document.createElement("a");
+      whatsapp.className = "bouton";
+      whatsapp.href = "https://wa.me/?text=" + encodeURIComponent(introWhatsApp + lien);
+      whatsapp.target = "_blank";
+      whatsapp.rel = "noopener";
+      whatsapp.textContent = "Envoyer par WhatsApp";
+      const copier = document.createElement("button");
+      copier.className = "secondaire";
+      copier.textContent = "Copier le lien";
+      copier.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(lien);
+          copier.textContent = "Lien copi\u00e9 \u2713";
+        } catch (e) {
+          copier.textContent = "Copie impossible : copie le lien \u00e0 la main";
+        }
+      });
+      zone.append(aide, bloc, whatsapp, copier);
+    }
+
+    function retourAccueil() {
+      history.replaceState(null, "", location.pathname + location.search);
+      route();
+    }
+
+    function creerMonVeriq() {
+      const cle = creer_cle();
+      if (!ecrireCle(cle)) {
+        zoneMessage.textContent = "Impossible d'enregistrer ta cl\u00e9 dans ce navigateur (navigation priv\u00e9e ?).";
+        return false;
+      }
+      viderAtelier();
+      return true;
+    }
+
+    /* ---------- Ecran d'accueil ---------- */
+    function afficherAccueil() {
+      montrer("accueil");
+      zoneDefiPartage.textContent = "";
       const cle = lireCle();
       if (cle) {
         try {
@@ -155,32 +299,134 @@
           champVerifCle.value = pub;
           ecranCreation.hidden = true;
           ecranCle.hidden = false;
+          atelier.hidden = false;
           return;
         } catch (e) {
-          zoneMessage.textContent = "Ta cl\u00e9 enregistr\u00e9e est illisible : " + e;
+          zoneMessage.textContent = "Ta cl\u00e9 enregistr\u00e9e est illisible : " + messageErreur(e);
         }
       }
       ecranCle.hidden = true;
+      atelier.hidden = true;
       ecranCreation.hidden = false;
     }
 
-    boutonCreer.addEventListener("click", () => {
-      const cle = creer_cle();
-      if (!ecrireCle(cle)) {
-        zoneMessage.textContent = "Impossible d'enregistrer ta cl\u00e9 dans ce navigateur (navigation priv\u00e9e ?).";
+    /* ---------- Ecran "on te demande une preuve" (celui qui repond) ---------- */
+    function afficherDefiRecu(nonce) {
+      montrer("defi");
+      zoneReponsePartage.textContent = "";
+      boutonProuver.hidden = true;
+      zoneCreationB.hidden = true;
+      codeDemande.textContent = "";
+      if (!/^[0-9a-fA-F]{32}$/.test(nonce)) {
+        zoneMessage.textContent = "Ce lien de demande est incomplet ou ab\u00eem\u00e9.";
         return;
       }
-      viderAtelier();
-      rafraichir();
+      codeDemande.textContent = codeCourt(nonce);
+      if (lireCle()) {
+        boutonProuver.hidden = false;
+      } else {
+        zoneCreationB.hidden = false;
+      }
+    }
+
+    /* ---------- Ecran "reponse recue" (celui qui verifie) ---------- */
+    function afficherReponseRecue(code) {
+      montrer("reponse");
+      resultatA.className = "resultat";
+      resultatA.textContent = "";
+      empreinteA.hidden = true;
+      aideA.textContent = "";
+      try {
+        const r = verifier_reponse(code);
+        const nonce = r.nonce;
+        const emp = r.empreinte;
+        r.free();
+        const defis = lireDefis();
+        if (Object.prototype.hasOwnProperty.call(defis, nonce)) {
+          delete defis[nonce];
+          ecrireDefis(defis);
+          resultatA.className = "resultat ok";
+          resultatA.textContent = "\u2705 Preuve re\u00e7ue : cette personne contr\u00f4le bien la cl\u00e9 ci-dessous.";
+          empreinteA.textContent = emp;
+          empreinteA.hidden = false;
+          aideA.textContent = "Compare cette empreinte avec celle que tu connais d'elle. Une r\u00e9ponse ne peut servir qu'une seule fois.";
+        } else {
+          resultatA.className = "resultat alerte";
+          resultatA.textContent = "\u26a0\ufe0f Signature correcte, mais cette demande est inconnue sur cet appareil, p\u00e9rim\u00e9e (plus d'une heure) ou d\u00e9j\u00e0 utilis\u00e9e. Ne te fie pas \u00e0 cette r\u00e9ponse.";
+          aideA.textContent = "Ouvre le lien de r\u00e9ponse dans le m\u00eame navigateur que celui qui a cr\u00e9\u00e9 la demande.";
+        }
+      } catch (e) {
+        resultatA.className = "resultat ko";
+        resultatA.textContent = "\u274c R\u00e9ponse refus\u00e9e : " + messageErreur(e);
+      }
+    }
+
+    /* ---------- Aiguillage selon le lien ---------- */
+    function route() {
+      zoneMessage.textContent = "";
+      const fragment = location.hash;
+      if (fragment.startsWith("#d=")) {
+        afficherDefiRecu(fragment.slice(3));
+      } else if (fragment.startsWith("#r=")) {
+        afficherReponseRecue(fragment.slice(3));
+      } else {
+        afficherAccueil();
+      }
+    }
+
+    /* ---------- Boutons ---------- */
+    boutonCreer.addEventListener("click", () => {
+      if (creerMonVeriq()) { route(); }
+    });
+
+    boutonCreerB.addEventListener("click", () => {
+      if (creerMonVeriq()) { route(); }
     });
 
     boutonSupprimer.addEventListener("click", () => {
       if (confirm("Supprimer ton Veriq ? Cette action est d\u00e9finitive.")) {
         effacerCle();
         viderAtelier();
-        rafraichir();
+        route();
       }
     });
+
+    boutonDefi.addEventListener("click", () => {
+      zoneMessage.textContent = "";
+      const nonce = nouveau_defi();
+      const defis = lireDefis();
+      defis[nonce] = Date.now();
+      ecrireDefis(defis);
+      const lien = BASE + "#d=" + nonce;
+      remplirPartage(
+        zoneDefiPartage,
+        "Peux-tu prouver que c'est bien toi avec Veriq ? Ouvre ce lien : ",
+        lien,
+        "Demande " + codeCourt(nonce) + " pr\u00eate. Envoie-la \u00e0 la personne \u00e0 v\u00e9rifier. Elle expire dans 1 heure."
+      );
+    });
+
+    boutonProuver.addEventListener("click", () => {
+      zoneMessage.textContent = "";
+      const cle = lireCle();
+      if (!cle) { route(); return; }
+      try {
+        const code = repondre_defi(cle, location.hash.slice(3));
+        const lien = BASE + "#r=" + code;
+        boutonProuver.hidden = true;
+        remplirPartage(
+          zoneReponsePartage,
+          "Voici ma r\u00e9ponse Veriq : ",
+          lien,
+          "R\u00e9ponse pr\u00eate. Envoie-la \u00e0 la personne qui t'a demand\u00e9 cette preuve."
+        );
+      } catch (e) {
+        zoneMessage.textContent = "Erreur : " + messageErreur(e);
+      }
+    });
+
+    boutonRetourA.addEventListener("click", retourAccueil);
+    boutonRetourB.addEventListener("click", retourAccueil);
 
     boutonSigner.addEventListener("click", () => {
       zoneMessage.textContent = "";
@@ -190,10 +436,7 @@
         return;
       }
       const cle = lireCle();
-      if (!cle) {
-        rafraichir();
-        return;
-      }
+      if (!cle) { route(); return; }
       try {
         const signature = signer(cle, texte);
         zoneSignature.textContent = signature;
@@ -203,7 +446,7 @@
         zoneVerification.textContent = "";
         zoneVerification.className = "resultat";
       } catch (e) {
-        zoneMessage.textContent = "Erreur : " + e;
+        zoneMessage.textContent = "Erreur : " + messageErreur(e);
       }
     });
 
@@ -223,16 +466,18 @@
           zoneVerification.className = "resultat ko";
         }
       } catch (e) {
-        zoneVerification.textContent = "Erreur : " + e;
+        zoneVerification.textContent = "Erreur : " + messageErreur(e);
         zoneVerification.className = "resultat ko";
       }
     });
 
+    window.addEventListener("hashchange", route);
+
     try {
       await init();
-      rafraichir();
+      route();
     } catch (e) {
-      zoneMessage.textContent = "Erreur de chargement : " + e;
+      zoneMessage.textContent = "Erreur de chargement : " + messageErreur(e);
     }
   </script>
 </body>

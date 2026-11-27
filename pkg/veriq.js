@@ -1,6 +1,74 @@
 /* @ts-self-types="./veriq.d.ts" */
 
 /**
+ * Resultat d'une reponse dont la signature est valide.
+ */
+export class ReponseVerifiee {
+    static __wrap(ptr) {
+        const obj = Object.create(ReponseVerifiee.prototype);
+        obj.__wbg_ptr = ptr;
+        ReponseVerifieeFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ReponseVerifieeFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_reponseverifiee_free(ptr, 0);
+    }
+    /**
+     * @returns {string}
+     */
+    get cle_publique() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.reponseverifiee_cle_publique(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    get empreinte() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.reponseverifiee_empreinte(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    get nonce() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.reponseverifiee_nonce(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) ReponseVerifiee.prototype[Symbol.dispose] = ReponseVerifiee.prototype.free;
+
+/**
  * Calcule la cle publique (format non compresse, 65 octets) a partir de la cle secrete.
  * @param {string} cle_secrete
  * @returns {string}
@@ -70,6 +138,52 @@ export function empreinte(cle_pub) {
 }
 
 /**
+ * Fabrique un defi : 16 octets aleatoires, en hexadecimal (32 caracteres).
+ * @returns {string}
+ */
+export function nouveau_defi() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.nouveau_defi();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * Repond a un defi : signe le defi et renvoie le code de reponse "defi-clepublique-signature".
+ * @param {string} cle_secrete
+ * @param {string} nonce
+ * @returns {string}
+ */
+export function repondre_defi(cle_secrete, nonce) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const ptr0 = passStringToWasm0(cle_secrete, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(nonce, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.repondre_defi(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Signe un message (ECDSA P-256 avec SHA-256) ; renvoie la signature (64 octets) en hexadecimal.
  * @param {string} cle_secrete
  * @param {string} message
@@ -117,6 +231,21 @@ export function verifier(cle_pub, message, signature_hex) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return ret[0] !== 0;
+}
+
+/**
+ * Verifie un code de reponse. Renvoie une erreur si le code est abime ou si la signature est fausse.
+ * @param {string} code
+ * @returns {ReponseVerifiee}
+ */
+export function verifier_reponse(code) {
+    const ptr0 = passStringToWasm0(code, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.verifier_reponse(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ReponseVerifiee.__wrap(ret[0]);
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -235,6 +364,10 @@ function __wbg_get_imports() {
         "./veriq_bg.js": import0,
     };
 }
+
+const ReponseVerifieeFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_reponseverifiee_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

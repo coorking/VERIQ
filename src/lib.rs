@@ -1,9 +1,11 @@
 use p256::ecdsa::signature::{Signer, Verifier};
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
-use rand_core::OsRng;
+use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
 use wasm_bindgen::prelude::*;
+
+const PREFIXE_DEFI: &str = "veriq-defi-v1:";
 
 fn vers_hex(octets: &[u8]) -> String {
     octets.iter().map(|o| format!("{:02x}", o)).collect()
@@ -25,6 +27,32 @@ fn depuis_hex(texte: &str) -> Result<Vec<u8>, JsError> {
 fn lire_cle(cle_secrete: &str) -> Result<SigningKey, JsError> {
     let octets = depuis_hex(cle_secrete)?;
     SigningKey::from_slice(&octets).map_err(|_| JsError::new("Cl\u{e9} secr\u{e8}te invalide"))
+}
+
+fn lire_cle_publique(cle_pub: &str) -> Result<VerifyingKey, JsError> {
+    let octets = depuis_hex(cle_pub)?;
+    VerifyingKey::from_sec1_bytes(&octets).map_err(|_| JsError::new("Cl\u{e9} publique invalide"))
+}
+
+fn verifier_octets(cle: &VerifyingKey, message: &[u8], signature_hex: &str) -> Result<bool, JsError> {
+    let octets = depuis_hex(signature_hex)?;
+    let signature =
+        Signature::from_slice(&octets).map_err(|_| JsError::new("Signature invalide"))?;
+    Ok(cle.verify(message, &signature).is_ok())
+}
+
+/// Verifie qu'un defi est bien forme (16 octets en hexadecimal) et le renvoie en minuscules.
+fn lire_nonce(nonce_hex: &str) -> Result<String, JsError> {
+    let octets = depuis_hex(nonce_hex)?;
+    if octets.len() != 16 {
+        return Err(JsError::new("D\u{e9}fi invalide"));
+    }
+    Ok(vers_hex(&octets))
+}
+
+/// Texte exact qui est signe pour un defi. Le prefixe evite qu'une signature serve ailleurs.
+fn message_defi(nonce_canonique: &str) -> Vec<u8> {
+    format!("{}{}", PREFIXE_DEFI, nonce_canonique).into_bytes()
 }
 
 /// Fabrique une nouvelle cle secrete P-256 et la renvoie en texte hexadecimal.
@@ -66,11 +94,81 @@ pub fn signer(cle_secrete: &str, message: &str) -> Result<String, JsError> {
 /// Verifie qu'une signature correspond bien a ce message et a cette cle publique.
 #[wasm_bindgen]
 pub fn verifier(cle_pub: &str, message: &str, signature_hex: &str) -> Result<bool, JsError> {
-    let octets_cle = depuis_hex(cle_pub)?;
+    let cle = lire_cle_publique(cle_pub)?;
+    verifier_octets(&cle, message.as_bytes(), signature_hex)
+}
+
+/// Fabrique un defi : 16 octets aleatoires, en hexadecimal (32 caracteres).
+#[wasm_bindgen]
+pub fn nouveau_defi() -> String {
+    let mut octets = [0u8; 16];
+    OsRng.fill_bytes(&mut octets);
+    vers_hex(&octets)
+}
+
+/// Repond a un defi : signe le defi et renvoie le code de reponse "defi-clepublique-signature".
+#[wasm_bindgen]
+pub fn repondre_defi(cle_secrete: &str, nonce: &str) -> Result<String, JsError> {
+    let nonce = lire_nonce(nonce)?;
+    let cle = lire_cle(cle_secrete)?;
+    let signature: Signature = cle.sign(&message_defi(&nonce));
+    let cle_pub = vers_hex(cle.verifying_key().to_encoded_point(false).as_bytes());
+    Ok(format!(
+        "{}-{}-{}",
+        nonce,
+        cle_pub,
+        vers_hex(signature.to_bytes().as_slice())
+    ))
+}
+
+/// Resultat d'une reponse dont la signature est valide.
+#[wasm_bindgen]
+pub struct ReponseVerifiee {
+    nonce: String,
+    empreinte: String,
+    cle_publique: String,
+}
+
+#[wasm_bindgen]
+impl ReponseVerifiee {
+    #[wasm_bindgen(getter)]
+    pub fn nonce(&self) -> String {
+        self.nonce.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn empreinte(&self) -> String {
+        self.empreinte.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn cle_publique(&self) -> String {
+        self.cle_publique.clone()
+    }
+}
+
+/// Verifie un code de reponse. Renvoie une erreur si le code est abime ou si la signature est fausse.
+#[wasm_bindgen]
+pub fn verifier_reponse(code: &str) -> Result<ReponseVerifiee, JsError> {
+    let morceaux: Vec<&str> = code.trim().split('-').collect();
+    if morceaux.len() != 3 {
+        return Err(JsError::new("R\u{e9}ponse mal form\u{e9}e"));
+    }
+    let nonce = lire_nonce(morceaux[0])?;
+    let octets_cle = depuis_hex(morceaux[1])?;
+    if octets_cle.len() != 65 || octets_cle[0] != 0x04 {
+        return Err(JsError::new("Cl\u{e9} publique invalide"));
+    }
     let cle = VerifyingKey::from_sec1_bytes(&octets_cle)
         .map_err(|_| JsError::new("Cl\u{e9} publique invalide"))?;
-    let octets_signature = depuis_hex(signature_hex)?;
-    let signature = Signature::from_slice(&octets_signature)
-        .map_err(|_| JsError::new("Signature invalide"))?;
-    Ok(cle.verify(message.as_bytes(), &signature).is_ok())
+    if !verifier_octets(&cle, &message_defi(&nonce), morceaux[2])? {
+        return Err(JsError::new("Signature fausse"));
+    }
+    let cle_hex = vers_hex(&octets_cle);
+    let emp = empreinte(&cle_hex)?;
+    Ok(ReponseVerifiee {
+        nonce,
+        empreinte: emp,
+        cle_publique: cle_hex,
+    })
 }
