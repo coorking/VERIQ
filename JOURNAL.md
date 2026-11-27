@@ -15,24 +15,30 @@ Veriq (ancien nom : Sceau) est le "cadenas des personnes". Avec l'IA, on peut cl
 - Plus tard : serveur Axum, app Android reutilisant le coeur Rust, passkeys et Android Keystore.
 
 ## Mon poste (Windows)
-- Rust 1.100.0, VS Code, cible wasm32-unknown-unknown
+- Rust 1.100.0, VS Code, cible wasm32-unknown-unknown, Git
 - wasm-bindgen-cli 0.2.125 (meme numero que la bibliotheque dans Cargo.toml)
 - miniserve 0.35.0 (serveur local)
 - Dossier du projet : C:\Users\Hp\Documents\veriq
 
+## En ligne
+- Depot GitHub : https://github.com/coorking/VERIQ (public, nom en MAJUSCULES)
+- Site : https://coorking.github.io/VERIQ/ (GitHub Pages, branche main, dossier racine)
+
 ## Fichiers du projet
-Cargo.toml, src\lib.rs, index.html, construire.bat, JOURNAL.md
+Cargo.toml, src\lib.rs, index.html, construire.bat, JOURNAL.md, .gitignore (ignore target/). Le dossier pkg est envoye en ligne : c'est lui que le site utilise.
 
 ## Commandes
 - Compiler : .\construire.bat
-- Tester en local : miniserve . --index index.html -p 8080 puis http://localhost:8080
+- Tester en local : miniserve . --index index.html -p 8080 puis http://localhost:8080 (Ctrl + C pour arreter)
+- Mettre en ligne apres un changement : git add . puis git commit -m "message" puis git push (le site se met a jour en 1 a 2 minutes)
 
 ## Fait
 - Etape 1 : Rust installe, "Bonjour Veriq" compile en WebAssembly et affiche dans le navigateur.
+- Etape 2 : projet envoye sur GitHub, site en ligne en HTTPS avec GitHub Pages.
 
 ## Reste
-- Etape 2 : mise en ligne gratuite en HTTPS (GitHub Pages), test sur telephone.
-- Ensuite : creation de la cle (P-256) en Rust, signature par un appui, verification, defi/reponse dans le lien (#), appairage par QR, test avec 20 a 30 personnes.
+- Etape 3 : creation de la cle P-256 en Rust, stockee dans le navigateur, affichage de l'empreinte de la cle publique.
+- Ensuite : signature par un appui, verification, defi/reponse dans le lien (#), appairage par QR, test avec 20 a 30 personnes.
 - Chiffre a mesurer : part des gens qui recoivent un lien de verification et creent leur Veriq en 24 h (au-dessus de 30 %, ca decolle ; sous 10 %, on change la mecanique).
 
 ## Regles de travail
