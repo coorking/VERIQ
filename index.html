@@ -19,6 +19,7 @@
     }
     main { width: 100%; max-width: 28rem; padding: 1.5rem; box-sizing: border-box; text-align: center; }
     h1 { font-size: 2.5rem; margin: 0; }
+    h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
     .sous-titre { color: #9fb3c8; margin: 0.25rem 0 2rem; }
     button {
       font-size: 1.1rem;
@@ -28,8 +29,22 @@
       background: #2f80ed;
       color: #fff;
       cursor: pointer;
+      margin-top: 0.75rem;
     }
-    button.secondaire { background: transparent; color: #9fb3c8; border: 1px solid #3a4a5a; font-size: 0.9rem; padding: 0.6rem 1rem; margin-top: 1.5rem; }
+    button.secondaire { background: transparent; color: #9fb3c8; border: 1px solid #3a4a5a; font-size: 0.9rem; padding: 0.6rem 1rem; margin-top: 2rem; }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #1b2733;
+      color: #f2f2f2;
+      border: 1px solid #3a4a5a;
+      border-radius: 0.5rem;
+      padding: 0.6rem;
+      font: inherit;
+      resize: vertical;
+    }
+    textarea.mono, code.bloc { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
+    label { display: block; text-align: left; color: #9fb3c8; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; }
     .empreinte {
       font-family: ui-monospace, Consolas, monospace;
       font-size: 1.4rem;
@@ -39,8 +54,12 @@
       border-radius: 0.75rem;
       word-break: break-all;
     }
+    code.bloc { display: block; text-align: left; word-break: break-all; margin-top: 0.75rem; color: #9fb3c8; }
     .aide, .test { color: #9fb3c8; font-size: 0.9rem; line-height: 1.4; }
     .message { color: #ff8a80; min-height: 1.2rem; }
+    .resultat { font-weight: 600; min-height: 1.4rem; margin-top: 0.75rem; }
+    .resultat.ok { color: #7bd88f; }
+    .resultat.ko { color: #ff8a80; }
     details { text-align: left; margin-top: 1rem; color: #9fb3c8; font-size: 0.85rem; }
     code { word-break: break-all; font-size: 0.75rem; }
   </style>
@@ -63,6 +82,22 @@
         <summary>Voir ma cl&eacute; publique</summary>
         <code id="cle-publique"></code>
       </details>
+
+      <h2>Signer un message</h2>
+      <textarea id="message-a-signer" rows="3" placeholder="&Eacute;cris un message &agrave; signer"></textarea>
+      <button id="bouton-signer">Signer</button>
+      <code id="resultat-signature" class="bloc"></code>
+
+      <h2>V&eacute;rifier une signature</h2>
+      <label for="verif-message">Message</label>
+      <textarea id="verif-message" rows="2"></textarea>
+      <label for="verif-signature">Signature</label>
+      <textarea id="verif-signature" rows="3" class="mono"></textarea>
+      <label for="verif-cle">Cl&eacute; publique du signataire</label>
+      <textarea id="verif-cle" rows="3" class="mono"></textarea>
+      <button id="bouton-verifier">V&eacute;rifier</button>
+      <p id="resultat-verification" class="resultat"></p>
+
       <button id="bouton-supprimer" class="secondaire">Supprimer mon Veriq</button>
     </section>
 
@@ -71,7 +106,7 @@
   </main>
 
   <script type="module">
-    import init, { creer_cle, cle_publique, empreinte } from "./pkg/veriq.js";
+    import init, { creer_cle, cle_publique, empreinte, signer, verifier } from "./pkg/veriq.js";
 
     const NOM_CLE = "veriq_cle_secrete";
     const ecranCreation = document.getElementById("ecran-creation");
@@ -81,6 +116,14 @@
     const zoneMessage = document.getElementById("message");
     const boutonCreer = document.getElementById("bouton-creer");
     const boutonSupprimer = document.getElementById("bouton-supprimer");
+    const champMessage = document.getElementById("message-a-signer");
+    const boutonSigner = document.getElementById("bouton-signer");
+    const zoneSignature = document.getElementById("resultat-signature");
+    const champVerifMessage = document.getElementById("verif-message");
+    const champVerifSignature = document.getElementById("verif-signature");
+    const champVerifCle = document.getElementById("verif-cle");
+    const boutonVerifier = document.getElementById("bouton-verifier");
+    const zoneVerification = document.getElementById("resultat-verification");
 
     function lireCle() {
       try { return localStorage.getItem(NOM_CLE); } catch (e) { return null; }
@@ -92,6 +135,15 @@
       try { localStorage.removeItem(NOM_CLE); } catch (e) {}
     }
 
+    function viderAtelier() {
+      champMessage.value = "";
+      zoneSignature.textContent = "";
+      champVerifMessage.value = "";
+      champVerifSignature.value = "";
+      zoneVerification.textContent = "";
+      zoneVerification.className = "resultat";
+    }
+
     function rafraichir() {
       zoneMessage.textContent = "";
       const cle = lireCle();
@@ -100,6 +152,7 @@
           const pub = cle_publique(cle);
           zoneEmpreinte.textContent = empreinte(pub);
           zonePublique.textContent = pub;
+          champVerifCle.value = pub;
           ecranCreation.hidden = true;
           ecranCle.hidden = false;
           return;
@@ -117,13 +170,61 @@
         zoneMessage.textContent = "Impossible d'enregistrer ta cl\u00e9 dans ce navigateur (navigation priv\u00e9e ?).";
         return;
       }
+      viderAtelier();
       rafraichir();
     });
 
     boutonSupprimer.addEventListener("click", () => {
       if (confirm("Supprimer ton Veriq ? Cette action est d\u00e9finitive.")) {
         effacerCle();
+        viderAtelier();
         rafraichir();
+      }
+    });
+
+    boutonSigner.addEventListener("click", () => {
+      zoneMessage.textContent = "";
+      const texte = champMessage.value;
+      if (texte.length === 0) {
+        zoneMessage.textContent = "\u00c9cris d'abord un message \u00e0 signer.";
+        return;
+      }
+      const cle = lireCle();
+      if (!cle) {
+        rafraichir();
+        return;
+      }
+      try {
+        const signature = signer(cle, texte);
+        zoneSignature.textContent = signature;
+        champVerifMessage.value = texte;
+        champVerifSignature.value = signature;
+        champVerifCle.value = cle_publique(cle);
+        zoneVerification.textContent = "";
+        zoneVerification.className = "resultat";
+      } catch (e) {
+        zoneMessage.textContent = "Erreur : " + e;
+      }
+    });
+
+    boutonVerifier.addEventListener("click", () => {
+      zoneMessage.textContent = "";
+      try {
+        const ok = verifier(
+          champVerifCle.value.trim(),
+          champVerifMessage.value,
+          champVerifSignature.value.trim()
+        );
+        if (ok) {
+          zoneVerification.textContent = "\u2705 Signature valide : le message est intact et vient bien du propri\u00e9taire de cette cl\u00e9.";
+          zoneVerification.className = "resultat ok";
+        } else {
+          zoneVerification.textContent = "\u274c Signature fausse : le message a \u00e9t\u00e9 modifi\u00e9, ou ce n'est pas la bonne cl\u00e9.";
+          zoneVerification.className = "resultat ko";
+        }
+      } catch (e) {
+        zoneVerification.textContent = "Erreur : " + e;
+        zoneVerification.className = "resultat ko";
       }
     });
 

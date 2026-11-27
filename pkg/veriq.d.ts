@@ -16,6 +16,16 @@ export function creer_cle(): string;
  */
 export function empreinte(cle_pub: string): string;
 
+/**
+ * Signe un message (ECDSA P-256 avec SHA-256) ; renvoie la signature (64 octets) en hexadecimal.
+ */
+export function signer(cle_secrete: string, message: string): string;
+
+/**
+ * Verifie qu'une signature correspond bien a ce message et a cette cle publique.
+ */
+export function verifier(cle_pub: string, message: string, signature_hex: string): boolean;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -23,6 +33,8 @@ export interface InitOutput {
     readonly cle_publique: (a: number, b: number) => [number, number, number, number];
     readonly creer_cle: () => [number, number];
     readonly empreinte: (a: number, b: number) => [number, number, number, number];
+    readonly signer: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly verifier: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;

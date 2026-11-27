@@ -1,4 +1,5 @@
-use p256::ecdsa::SigningKey;
+use p256::ecdsa::signature::{Signer, Verifier};
+use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use rand_core::OsRng;
 use sha2::{Digest, Sha256};
@@ -52,4 +53,24 @@ pub fn empreinte(cle_pub: &str) -> Result<String, JsError> {
     let texte: String = condense[..10].iter().map(|o| format!("{:02X}", o)).collect();
     let groupes: Vec<&str> = (0..texte.len()).step_by(4).map(|i| &texte[i..i + 4]).collect();
     Ok(groupes.join("-"))
+}
+
+/// Signe un message (ECDSA P-256 avec SHA-256) ; renvoie la signature (64 octets) en hexadecimal.
+#[wasm_bindgen]
+pub fn signer(cle_secrete: &str, message: &str) -> Result<String, JsError> {
+    let cle = lire_cle(cle_secrete)?;
+    let signature: Signature = cle.sign(message.as_bytes());
+    Ok(vers_hex(signature.to_bytes().as_slice()))
+}
+
+/// Verifie qu'une signature correspond bien a ce message et a cette cle publique.
+#[wasm_bindgen]
+pub fn verifier(cle_pub: &str, message: &str, signature_hex: &str) -> Result<bool, JsError> {
+    let octets_cle = depuis_hex(cle_pub)?;
+    let cle = VerifyingKey::from_sec1_bytes(&octets_cle)
+        .map_err(|_| JsError::new("Cl\u{e9} publique invalide"))?;
+    let octets_signature = depuis_hex(signature_hex)?;
+    let signature = Signature::from_slice(&octets_signature)
+        .map_err(|_| JsError::new("Signature invalide"))?;
+    Ok(cle.verify(message.as_bytes(), &signature).is_ok())
 }
