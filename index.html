@@ -5,25 +5,134 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veriq</title>
   <style>
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
     body {
       font-family: system-ui, sans-serif;
+      margin: 0;
+      min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
-      margin: 0;
       background: #101820;
       color: #f2f2f2;
     }
-    h1 { font-size: 2.5rem; }
+    main { width: 100%; max-width: 28rem; padding: 1.5rem; box-sizing: border-box; text-align: center; }
+    h1 { font-size: 2.5rem; margin: 0; }
+    .sous-titre { color: #9fb3c8; margin: 0.25rem 0 2rem; }
+    button {
+      font-size: 1.1rem;
+      padding: 0.9rem 1.5rem;
+      border: none;
+      border-radius: 0.75rem;
+      background: #2f80ed;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.secondaire { background: transparent; color: #9fb3c8; border: 1px solid #3a4a5a; font-size: 0.9rem; padding: 0.6rem 1rem; margin-top: 1.5rem; }
+    .empreinte {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 1.4rem;
+      letter-spacing: 0.05em;
+      background: #1b2733;
+      padding: 1rem;
+      border-radius: 0.75rem;
+      word-break: break-all;
+    }
+    .aide, .test { color: #9fb3c8; font-size: 0.9rem; line-height: 1.4; }
+    .message { color: #ff8a80; min-height: 1.2rem; }
+    details { text-align: left; margin-top: 1rem; color: #9fb3c8; font-size: 0.85rem; }
+    code { word-break: break-all; font-size: 0.75rem; }
   </style>
 </head>
 <body>
-  <h1 id="message">Chargement...</h1>
+  <main>
+    <h1>Veriq</h1>
+    <p class="sous-titre">Le cadenas des personnes</p>
+
+    <section id="ecran-creation" hidden>
+      <p>Tu n'as pas encore de Veriq. Cr&eacute;e le tien : une cl&eacute; secr&egrave;te est fabriqu&eacute;e et gard&eacute;e dans ce t&eacute;l&eacute;phone.</p>
+      <button id="bouton-creer">Cr&eacute;er mon Veriq</button>
+    </section>
+
+    <section id="ecran-cle" hidden>
+      <p>Ton Veriq est cr&eacute;&eacute;. Voici ton empreinte :</p>
+      <p id="empreinte" class="empreinte"></p>
+      <p class="aide">Cette empreinte identifie ta cl&eacute; publique. Elle est unique : personne d'autre n'a la m&ecirc;me.</p>
+      <details>
+        <summary>Voir ma cl&eacute; publique</summary>
+        <code id="cle-publique"></code>
+      </details>
+      <button id="bouton-supprimer" class="secondaire">Supprimer mon Veriq</button>
+    </section>
+
+    <p id="message" class="message"></p>
+    <p class="test">Version de test : ta cl&eacute; secr&egrave;te est gard&eacute;e dans ce navigateur, sans protection mat&eacute;rielle. Ne vide pas les donn&eacute;es du navigateur, sinon tu perds ton Veriq.</p>
+  </main>
+
   <script type="module">
-    import init, { bonjour } from "./pkg/veriq.js";
-    await init();
-    document.getElementById("message").textContent = bonjour();
+    import init, { creer_cle, cle_publique, empreinte } from "./pkg/veriq.js";
+
+    const NOM_CLE = "veriq_cle_secrete";
+    const ecranCreation = document.getElementById("ecran-creation");
+    const ecranCle = document.getElementById("ecran-cle");
+    const zoneEmpreinte = document.getElementById("empreinte");
+    const zonePublique = document.getElementById("cle-publique");
+    const zoneMessage = document.getElementById("message");
+    const boutonCreer = document.getElementById("bouton-creer");
+    const boutonSupprimer = document.getElementById("bouton-supprimer");
+
+    function lireCle() {
+      try { return localStorage.getItem(NOM_CLE); } catch (e) { return null; }
+    }
+    function ecrireCle(valeur) {
+      try { localStorage.setItem(NOM_CLE, valeur); return true; } catch (e) { return false; }
+    }
+    function effacerCle() {
+      try { localStorage.removeItem(NOM_CLE); } catch (e) {}
+    }
+
+    function rafraichir() {
+      zoneMessage.textContent = "";
+      const cle = lireCle();
+      if (cle) {
+        try {
+          const pub = cle_publique(cle);
+          zoneEmpreinte.textContent = empreinte(pub);
+          zonePublique.textContent = pub;
+          ecranCreation.hidden = true;
+          ecranCle.hidden = false;
+          return;
+        } catch (e) {
+          zoneMessage.textContent = "Ta cl\u00e9 enregistr\u00e9e est illisible : " + e;
+        }
+      }
+      ecranCle.hidden = true;
+      ecranCreation.hidden = false;
+    }
+
+    boutonCreer.addEventListener("click", () => {
+      const cle = creer_cle();
+      if (!ecrireCle(cle)) {
+        zoneMessage.textContent = "Impossible d'enregistrer ta cl\u00e9 dans ce navigateur (navigation priv\u00e9e ?).";
+        return;
+      }
+      rafraichir();
+    });
+
+    boutonSupprimer.addEventListener("click", () => {
+      if (confirm("Supprimer ton Veriq ? Cette action est d\u00e9finitive.")) {
+        effacerCle();
+        rafraichir();
+      }
+    });
+
+    try {
+      await init();
+      rafraichir();
+    } catch (e) {
+      zoneMessage.textContent = "Erreur de chargement : " + e;
+    }
   </script>
 </body>
 </html>
