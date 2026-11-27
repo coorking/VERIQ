@@ -1,14 +1,34 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export function bonjour(): string;
+/**
+ * Calcule la cle publique (format non compresse, 65 octets) a partir de la cle secrete.
+ */
+export function cle_publique(cle_secrete: string): string;
+
+/**
+ * Fabrique une nouvelle cle secrete P-256 et la renvoie en texte hexadecimal.
+ */
+export function creer_cle(): string;
+
+/**
+ * Empreinte lisible d'une cle publique : 10 octets du SHA-256, en 5 groupes de 4 caracteres.
+ */
+export function empreinte(cle_pub: string): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly bonjour: () => [number, number];
+    readonly cle_publique: (a: number, b: number) => [number, number, number, number];
+    readonly creer_cle: () => [number, number];
+    readonly empreinte: (a: number, b: number) => [number, number, number, number];
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
