@@ -11,6 +11,7 @@ Veriq (ancien nom : Sceau) est le "cadenas des personnes". Avec l'IA, on peut cl
 - Hebergement statique gratuit en HTTPS, sans carte bancaire (GitHub Pages).
 - Les infos echangees (defi, reponse, cle publique) passent dans le lien apres le #, rien ne passe par un serveur.
 - Cle secrete stockee en texte dans le navigateur (localStorage), version de test sans protection materielle. Une cle non exportable WebCrypto n'est pas faisable simplement depuis Rust ; la vraie protection viendra avec les passkeys.
+- Signature : ECDSA P-256 avec SHA-256. Signature de 64 octets, affichee en hexadecimal (128 caracteres). Cle publique : 65 octets, format non compresse (130 caracteres hexadecimaux).
 - Interface entierement en francais.
 - Plus tard : serveur Axum, app Android reutilisant le coeur Rust, passkeys et Android Keystore.
 
@@ -29,8 +30,8 @@ L'outil wasm-bindgen-cli doit avoir le meme numero que la bibliotheque wasm-bind
 
 ## Fichiers du projet
 - Cargo.toml : dependances et versions figees
-- src\lib.rs : coeur Rust. Fonctions exposees : creer_cle() (cle secrete en hexadecimal), cle_publique(cle_secrete) (65 octets, format non compresse), empreinte(cle_pub) (SHA-256, 10 octets, 5 groupes de 4 caracteres)
-- index.html : ecran en francais (bouton Creer mon Veriq, empreinte, cle publique, bouton Supprimer) et petit JavaScript qui relie l'ecran au coeur Rust
+- src\lib.rs : coeur Rust. Fonctions exposees : creer_cle() (cle secrete en hexadecimal), cle_publique(cle_secrete), empreinte(cle_pub) (SHA-256, 10 octets, 5 groupes de 4 caracteres), signer(cle_secrete, message) (signature en hexadecimal), verifier(cle_pub, message, signature_hex) (vrai ou faux)
+- index.html : ecran en francais (creer mon Veriq, empreinte, cle publique, signer un message, verifier une signature, supprimer) et petit JavaScript qui relie l'ecran au coeur Rust. Les accents sont ecrits en entites HTML ou en \u pour eviter les problemes de collage dans PowerShell.
 - construire.bat : compile Rust en WebAssembly dans le dossier pkg
 - JOURNAL.md, .gitignore (ignore target/)
 - Le dossier pkg est envoye en ligne : c'est lui que le site utilise.
@@ -38,17 +39,19 @@ L'outil wasm-bindgen-cli doit avoir le meme numero que la bibliotheque wasm-bind
 ## Commandes
 - Compiler : .\construire.bat
 - Tester en local : miniserve . --index index.html -p 8080 puis http://localhost:8080 (Ctrl + C pour arreter)
-- Mettre en ligne : git add . puis git commit -m "message" puis git push (site a jour en 1 a 2 minutes, recharger avec Ctrl + F5)
-- IMPORTANT : apres tout changement du code Rust, lancer .\construire.bat AVANT git push, sinon l'ancien pkg reste en ligne et l'ecran n'affiche pas les nouvelles fonctions.
+- Mettre en ligne : git add . puis git commit -m "message" puis git push (site a jour en 1 a 2 minutes)
+- IMPORTANT : apres tout changement du code Rust, lancer .\construire.bat AVANT git push, sinon l'ancien pkg reste en ligne.
+- Si l'ecran n'est pas a jour : Ctrl + F5, ou fenetre de navigation privee. Verifier avec Select-String que les fichiers locaux contiennent bien le nouveau code.
 
 ## Fait
 - Etape 1 : Rust installe, "Bonjour Veriq" compile en WebAssembly et affiche dans le navigateur.
 - Etape 2 : projet sur GitHub, site en ligne en HTTPS avec GitHub Pages.
-- Etape 3 : creation d'une vraie cle P-256 en Rust, stockee dans le navigateur, empreinte affichee (exemple : 5B07-818C-892E-5327-34C8).
+- Etape 3 : creation d'une vraie cle P-256 en Rust, stockee dans le navigateur, empreinte affichee.
+- Etape 4 : signer un message (ECDSA P-256) et verifier une signature. Teste : signature valide, puis fausse si une lettre du message change.
 
 ## Reste
-- Etape 4 : signer un message d'un simple appui (ECDSA P-256 en Rust) et verifier une signature.
-- Ensuite : defi/reponse dans le lien (#) echange par WhatsApp, appairage des proches par QR, installation sur le telephone (page installable), test avec 20 a 30 personnes.
+- Etape 5 : defi et reponse dans un lien (apres le #) partage par WhatsApp. Celui qui verifie recoit un lien sans rien installer ; la personne signe le defi d'un appui ; la reponse revient par un lien.
+- Ensuite : appairage des proches par QR en face a face, installation sur le telephone (page installable), test avec 20 a 30 personnes.
 - Chiffre a mesurer : part des gens qui recoivent un lien de verification et creent leur Veriq en 24 h (au-dessus de 30 %, ca decolle ; sous 10 %, on change la mecanique).
 
 ## Regles de travail
