@@ -1,6 +1,6 @@
 # JOURNAL - Veriq
 
-Derniere mise a jour : 27 novembre 2026
+Derniere mise a jour : 28 novembre 2026
 
 ## Le projet
 Veriq (ancien nom : Sceau) est le "cadenas des personnes". Avec l'IA, on peut cloner une voix ou un visage. Veriq prouve en un geste que la personne en face est la vraie. La cle secrete reste dans le telephone. Celui qui verifie n'installe rien : il recoit un lien. Gratuit pour les particuliers, payant pour les organisations.
@@ -11,9 +11,17 @@ Veriq (ancien nom : Sceau) est le "cadenas des personnes". Avec l'IA, on peut cl
 - Hebergement statique gratuit en HTTPS, sans carte bancaire (GitHub Pages).
 - Les infos echangees (defi, reponse, cle publique) passent dans le lien apres le #, rien ne passe par un serveur.
 - Cle secrete stockee en texte dans le navigateur (localStorage), version de test sans protection materielle. Une cle non exportable WebCrypto n'est pas faisable simplement depuis Rust ; la vraie protection viendra avec les passkeys.
-- Signature : ECDSA P-256 avec SHA-256. Signature de 64 octets, affichee en hexadecimal (128 caracteres). Cle publique : 65 octets, format non compresse (130 caracteres hexadecimaux).
+- Signature : ECDSA P-256 avec SHA-256. Signature de 64 octets en hexadecimal (128 caracteres). Cle publique : 65 octets, format non compresse (130 caracteres hexadecimaux).
 - Interface entierement en francais.
 - Plus tard : serveur Axum, app Android reutilisant le coeur Rust, passkeys et Android Keystore.
+
+## Protocole defi / reponse (etape 5)
+- Defi : 16 octets aleatoires (32 caracteres hexadecimaux). Lien de demande : https://coorking.github.io/VERIQ/#d=<defi>
+- Texte signe : "veriq-defi-v1:" suivi du defi en minuscules (le prefixe empeche qu'une signature serve ailleurs).
+- Code de reponse : defi-clepublique-signature (trois blocs en hexadecimal separes par des tirets). Lien de reponse : .../#r=<code>
+- Verification en Rust (verifier_reponse) : format, cle publique valide, signature valide.
+- Cote JavaScript : une demande n'est valable qu'une seule fois et pendant 1 heure. Les demandes sont memorisees dans le navigateur de celui qui verifie (localStorage, cle veriq_defis). Une reponse ouverte dans un autre navigateur donne un avertissement (signature correcte mais demande inconnue, perimee ou deja utilisee).
+- Ce que prouve le OK : que la personne controle une cle donnee (son empreinte s'affiche). Pas encore que la cle appartient a une personne precise : cela viendra de l'appairage en face a face.
 
 ## Versions figees (Cargo.toml)
 wasm-bindgen =0.2.125, p256 =0.13.2 (features ecdsa, std), sha2 =0.10.8, rand_core =0.6.4 (getrandom), getrandom =0.2.17 (js).
@@ -30,8 +38,8 @@ L'outil wasm-bindgen-cli doit avoir le meme numero que la bibliotheque wasm-bind
 
 ## Fichiers du projet
 - Cargo.toml : dependances et versions figees
-- src\lib.rs : coeur Rust. Fonctions exposees : creer_cle() (cle secrete en hexadecimal), cle_publique(cle_secrete), empreinte(cle_pub) (SHA-256, 10 octets, 5 groupes de 4 caracteres), signer(cle_secrete, message) (signature en hexadecimal), verifier(cle_pub, message, signature_hex) (vrai ou faux)
-- index.html : ecran en francais (creer mon Veriq, empreinte, cle publique, signer un message, verifier une signature, supprimer) et petit JavaScript qui relie l'ecran au coeur Rust. Les accents sont ecrits en entites HTML ou en \u pour eviter les problemes de collage dans PowerShell.
+- src\lib.rs : coeur Rust. Fonctions exposees : creer_cle, cle_publique, empreinte, signer, verifier, nouveau_defi, repondre_defi, verifier_reponse (renvoie un objet ReponseVerifiee : nonce, empreinte, cle_publique)
+- index.html : trois ecrans selon le lien. Accueil (creer mon Veriq, empreinte, creer une demande de preuve, atelier de signature repliable, supprimer), ecran "On te demande une preuve" (#d=), ecran "Reponse recue" (#r=). Les accents sont ecrits en entites HTML ou en \u pour eviter les problemes de collage dans PowerShell.
 - construire.bat : compile Rust en WebAssembly dans le dossier pkg
 - JOURNAL.md, .gitignore (ignore target/)
 - Le dossier pkg est envoye en ligne : c'est lui que le site utilise.
@@ -47,12 +55,14 @@ L'outil wasm-bindgen-cli doit avoir le meme numero que la bibliotheque wasm-bind
 - Etape 1 : Rust installe, "Bonjour Veriq" compile en WebAssembly et affiche dans le navigateur.
 - Etape 2 : projet sur GitHub, site en ligne en HTTPS avec GitHub Pages.
 - Etape 3 : creation d'une vraie cle P-256 en Rust, stockee dans le navigateur, empreinte affichee.
-- Etape 4 : signer un message (ECDSA P-256) et verifier une signature. Teste : signature valide, puis fausse si une lettre du message change.
+- Etape 4 : signer un message (ECDSA P-256) et verifier une signature.
+- Etape 5 : demande de preuve par lien, reponse signee par lien, verification en Rust, usage unique, expiration 1 heure, partage par WhatsApp. Teste : parcours complet, reponse modifiee refusee, reponse rejouee refusee, parcours PC vers telephone.
 
 ## Reste
-- Etape 5 : defi et reponse dans un lien (apres le #) partage par WhatsApp. Celui qui verifie recoit un lien sans rien installer ; la personne signe le defi d'un appui ; la reponse revient par un lien.
-- Ensuite : appairage des proches par QR en face a face, installation sur le telephone (page installable), test avec 20 a 30 personnes.
+- Etape 6 : appairage des proches en face a face par QR (relie une empreinte a une vraie personne : "c'est bien la cle d'Awa"). A decouper en petites etapes : format du code d'appairage en Rust, affichage du QR, lecture du QR, liste des proches avec leur empreinte, puis affichage du nom du proche dans le resultat d'une verification.
+- Ensuite : installation de la page sur le telephone (page installable), petit ecran d'accueil plus simple pour les testeurs, test avec 20 a 30 personnes.
 - Chiffre a mesurer : part des gens qui recoivent un lien de verification et creent leur Veriq en 24 h (au-dessus de 30 %, ca decolle ; sous 10 %, on change la mecanique).
+- Limites connues de la v0 : cle secrete en texte dans le navigateur ; si le navigateur est vide, le Veriq est perdu ; la reponse doit s'ouvrir dans le meme navigateur que celui qui a cree la demande.
 
 ## Regles de travail
 - Etapes courtes : fichiers complets, nom, emplacement, commande exacte, resultat attendu.
