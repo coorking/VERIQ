@@ -67,6 +67,7 @@
     .resultat.alerte { color: #ffcc66; }
     .partage { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
     .partage button.secondaire { margin-top: 0; }
+    .rangee { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
     .code-demande { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; }
     img.qr { background: #fff; border-radius: 0.5rem; width: min(260px, 80vw); height: auto; margin-top: 0.75rem; }
     ul.proches { list-style: none; padding: 0; margin: 1rem 0 0; text-align: left; }
@@ -115,8 +116,24 @@
       <section id="bloc-verifier">
         <h2>V&eacute;rifier quelqu'un</h2>
         <p class="aide">Cr&eacute;e une demande de preuve et envoie-la par WhatsApp. La personne n'a rien &agrave; installer.</p>
+        <label for="pour-qui">Pour qui ? (pense-b&ecirc;te, reste sur ton appareil)</label>
+        <input id="pour-qui" type="text" maxlength="40" autocomplete="off" placeholder="Pr&eacute;nom">
         <button id="bouton-defi">Cr&eacute;er une demande de preuve</button>
         <div id="zone-defi-partage" class="partage"></div>
+      </section>
+
+      <section id="bloc-suivi">
+        <details>
+          <summary>Suivi du test</summary>
+          <p id="resume-suivi" class="resultat"></p>
+          <p id="verdict-suivi" class="aide"></p>
+          <ul id="liste-suivi" class="proches"></ul>
+          <p id="aucun-suivi" class="aide">Aucune demande envoy&eacute;e pour l'instant.</p>
+          <div class="rangee">
+            <button id="bouton-copier-suivi" class="secondaire petit">Copier le r&eacute;sum&eacute;</button>
+            <button id="bouton-effacer-suivi" class="secondaire petit">Effacer le suivi</button>
+          </div>
+        </details>
       </section>
 
       <section id="atelier" hidden>
@@ -191,7 +208,9 @@
     const NOM_CLE = "veriq_cle_secrete";
     const NOM_DEFIS = "veriq_defis";
     const NOM_PROCHES = "veriq_proches";
-    const DUREE_DEFI_MS = 60 * 60 * 1000;
+    const NOM_SUIVI = "veriq_suivi";
+    const DUREE_DEFI_MS = 24 * 60 * 60 * 1000;
+    const FENETRE_MESURE_MS = 24 * 60 * 60 * 1000;
     const BASE = location.origin + location.pathname;
 
     const ecrans = {
@@ -209,6 +228,7 @@
     const boutonCreer = document.getElementById("bouton-creer");
     const boutonSupprimer = document.getElementById("bouton-supprimer");
     const boutonDefi = document.getElementById("bouton-defi");
+    const champPourQui = document.getElementById("pour-qui");
     const zoneDefiPartage = document.getElementById("zone-defi-partage");
     const champMessage = document.getElementById("message-a-signer");
     const boutonSigner = document.getElementById("bouton-signer");
@@ -242,9 +262,16 @@
     const boutonAjouter = document.getElementById("bouton-ajouter");
     const resultatAppairage = document.getElementById("resultat-appairage");
     const boutonRetourP = document.getElementById("bouton-retour-p");
+    const resumeSuivi = document.getElementById("resume-suivi");
+    const verdictSuivi = document.getElementById("verdict-suivi");
+    const listeSuivi = document.getElementById("liste-suivi");
+    const aucunSuivi = document.getElementById("aucun-suivi");
+    const boutonCopierSuivi = document.getElementById("bouton-copier-suivi");
+    const boutonEffacerSuivi = document.getElementById("bouton-effacer-suivi");
 
     let urlQr = null;
     let cleEnAttente = null;
+    let texteSuivi = "";
 
     /* ---------- Stockage dans le navigateur ---------- */
     function lireCle() {
@@ -287,6 +314,17 @@
     function nomProche(proches, cle) {
       const fiche = proches[cle];
       return (fiche && fiche.nom) ? String(fiche.nom) : "?";
+    }
+    function lireSuivi() {
+      try {
+        const brut = localStorage.getItem(NOM_SUIVI);
+        const liste = brut ? JSON.parse(brut) : [];
+        if (!Array.isArray(liste)) { return []; }
+        return liste.filter((l) => l && typeof l.cree === "number");
+      } catch (e) { return []; }
+    }
+    function ecrireSuivi(liste) {
+      try { localStorage.setItem(NOM_SUIVI, JSON.stringify(liste)); } catch (e) {}
     }
 
     /* ---------- Outils d'affichage ---------- */
@@ -386,12 +424,99 @@
       }
     }
 
+    /* ---------- Suivi du test ---------- */
+    function formaterDate(instant) {
+      const d = new Date(instant);
+      const deux = (n) => String(n).padStart(2, "0");
+      return deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + " " + deux(d.getHours()) + ":" + deux(d.getMinutes());
+    }
+
+    function formaterDuree(ms) {
+      const minutes = Math.max(1, Math.round(ms / 60000));
+      if (minutes < 60) { return minutes + " min"; }
+      return (Math.round(minutes / 6) / 10) + " h";
+    }
+
+    function afficherSuivi() {
+      const suivi = lireSuivi();
+      const maintenant = Date.now();
+      let comptees = 0;
+      let reussies = 0;
+      let enCours = 0;
+      const lignesTexte = [];
+      listeSuivi.textContent = "";
+      aucunSuivi.hidden = suivi.length > 0;
+
+      for (const l of suivi.slice().reverse()) {
+        const nom = l.nom ? String(l.nom) : "?";
+        const repondu = typeof l.reponse === "number";
+        let etat;
+        if (repondu) {
+          etat = "\u2705 r\u00e9pondu en " + formaterDuree(l.reponse - l.cree);
+        } else if (maintenant - l.cree > FENETRE_MESURE_MS) {
+          etat = "\u274c pas de r\u00e9ponse en 24 h";
+        } else {
+          etat = "\u23f3 en attente";
+        }
+        const texte = nom + " \u2014 " + formaterDate(l.cree) + " \u2014 " + etat;
+        lignesTexte.push(texte);
+        const ligne = document.createElement("li");
+        const info = document.createElement("span");
+        info.textContent = texte;
+        ligne.append(info);
+        listeSuivi.append(ligne);
+      }
+
+      for (const l of suivi) {
+        const repondu = typeof l.reponse === "number";
+        if (repondu && (l.reponse - l.cree) <= FENETRE_MESURE_MS) {
+          comptees += 1;
+          reussies += 1;
+        } else if ((maintenant - l.cree) > FENETRE_MESURE_MS) {
+          comptees += 1;
+        } else {
+          enCours += 1;
+        }
+      }
+
+      resumeSuivi.className = "resultat";
+      verdictSuivi.textContent = "";
+      if (suivi.length === 0) {
+        resumeSuivi.textContent = "";
+        texteSuivi = "";
+        return;
+      }
+      let resume = "Demandes envoy\u00e9es : " + suivi.length + " \u00b7 compt\u00e9es : " + comptees + " \u00b7 r\u00e9ponses en 24 h : " + reussies + " \u00b7 en cours : " + enCours;
+      let verdict = "Pas encore de r\u00e9sultat : attends les premi\u00e8res r\u00e9ponses ou la fin des 24 h.";
+      if (comptees > 0) {
+        const taux = Math.round(100 * reussies / comptees);
+        resume += " \u00b7 taux : " + taux + " %";
+        if (taux >= 30) {
+          verdict = "Au-dessus de 30 % : \u00e7a d\u00e9colle.";
+          resumeSuivi.className = "resultat ok";
+        } else if (taux < 10) {
+          verdict = "Sous 10 % : change la m\u00e9canique.";
+          resumeSuivi.className = "resultat ko";
+        } else {
+          verdict = "Entre 10 et 30 % : zone grise, cherche pourquoi les autres se sont arr\u00eat\u00e9s.";
+          resumeSuivi.className = "resultat alerte";
+        }
+        if (comptees < 20) {
+          verdict += " R\u00e9sultat provisoire : moins de 20 demandes compt\u00e9es.";
+        }
+      }
+      resumeSuivi.textContent = resume;
+      verdictSuivi.textContent = verdict;
+      texteSuivi = "Suivi Veriq au " + formaterDate(maintenant) + "\n" + resume + "\n" + verdict + "\n\n" + lignesTexte.join("\n");
+    }
+
     /* ---------- Ecran d'accueil ---------- */
     function afficherAccueil() {
       montrer("accueil");
       zoneDefiPartage.textContent = "";
       zoneQr.hidden = true;
       afficherProches();
+      afficherSuivi();
       const cle = lireCle();
       boutonQr.hidden = !cle;
       if (cle) {
@@ -450,6 +575,12 @@
         if (Object.prototype.hasOwnProperty.call(defis, nonce)) {
           delete defis[nonce];
           ecrireDefis(defis);
+          const suivi = lireSuivi();
+          const ligneSuivi = suivi.find((l) => l.id === nonce);
+          if (ligneSuivi && typeof ligneSuivi.reponse !== "number") {
+            ligneSuivi.reponse = Date.now();
+            ecrireSuivi(suivi);
+          }
           const proches = lireProches();
           resultatA.className = "resultat ok";
           if (estProche(proches, clePub)) {
@@ -464,7 +595,7 @@
           empreinteA.hidden = false;
         } else {
           resultatA.className = "resultat alerte";
-          resultatA.textContent = "\u26a0\ufe0f Signature correcte, mais cette demande est inconnue sur cet appareil, p\u00e9rim\u00e9e (plus d'une heure) ou d\u00e9j\u00e0 utilis\u00e9e. Ne te fie pas \u00e0 cette r\u00e9ponse.";
+          resultatA.textContent = "\u26a0\ufe0f Signature correcte, mais cette demande est inconnue sur cet appareil, p\u00e9rim\u00e9e (plus de 24 heures) ou d\u00e9j\u00e0 utilis\u00e9e. Ne te fie pas \u00e0 cette r\u00e9ponse.";
           aideA.textContent = "Ouvre le lien de r\u00e9ponse dans le m\u00eame navigateur que celui qui a cr\u00e9\u00e9 la demande.";
         }
       } catch (e) {
@@ -550,12 +681,18 @@
       const defis = lireDefis();
       defis[nonce] = Date.now();
       ecrireDefis(defis);
+      const suivi = lireSuivi();
+      const pourQui = champPourQui.value.trim();
+      suivi.push({ id: nonce, nom: pourQui || "Sans nom", cree: Date.now(), reponse: null });
+      ecrireSuivi(suivi);
+      champPourQui.value = "";
+      afficherSuivi();
       const lien = BASE + "#d=" + nonce;
       remplirPartage(
         zoneDefiPartage,
-        "Peux-tu prouver que c'est bien toi avec Veriq ? Ouvre ce lien : ",
+        "Salut ! Je teste Veriq, une appli gratuite qui prouve en un geste que c'est bien toi (utile contre les voix et visages clon\u00e9s par l'IA). \u00c7a prend 20 secondes, rien \u00e0 installer : ouvre ce lien, cr\u00e9e ton Veriq, appuie sur \u00ab Je prouve que c'est moi \u00bb puis renvoie-moi la r\u00e9ponse par WhatsApp : ",
         lien,
-        "Demande " + codeCourt(nonce) + " pr\u00eate. Envoie-la \u00e0 la personne \u00e0 v\u00e9rifier. Elle expire dans 1 heure."
+        "Demande " + codeCourt(nonce) + " pr\u00eate (" + (pourQui || "sans nom") + "). Envoie-la \u00e0 la personne \u00e0 v\u00e9rifier. Elle expire dans 24 heures."
       );
     });
 
@@ -575,6 +712,24 @@
         );
       } catch (e) {
         zoneMessage.textContent = "Erreur : " + messageErreur(e);
+      }
+    });
+
+    boutonCopierSuivi.addEventListener("click", async () => {
+      if (!texteSuivi) { return; }
+      try {
+        await navigator.clipboard.writeText(texteSuivi);
+        boutonCopierSuivi.textContent = "R\u00e9sum\u00e9 copi\u00e9 \u2713";
+      } catch (e) {
+        boutonCopierSuivi.textContent = "Copie impossible";
+      }
+    });
+
+    boutonEffacerSuivi.addEventListener("click", () => {
+      if (confirm("Effacer tout le suivi du test ? Cette action est d\u00e9finitive.")) {
+        ecrireSuivi([]);
+        boutonCopierSuivi.textContent = "Copier le r\u00e9sum\u00e9";
+        afficherSuivi();
       }
     });
 
