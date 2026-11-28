@@ -35,7 +35,8 @@
       font-family: inherit;
     }
     button.secondaire { background: transparent; color: #9fb3c8; border: 1px solid #3a4a5a; font-size: 0.9rem; padding: 0.6rem 1rem; margin-top: 2rem; }
-    textarea {
+    button.petit { margin-top: 0; padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+    textarea, input[type="text"] {
       width: 100%;
       box-sizing: border-box;
       background: #1b2733;
@@ -67,6 +68,10 @@
     .partage { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
     .partage button.secondaire { margin-top: 0; }
     .code-demande { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.05em; }
+    img.qr { background: #fff; border-radius: 0.5rem; width: min(260px, 80vw); height: auto; margin-top: 0.75rem; }
+    ul.proches { list-style: none; padding: 0; margin: 1rem 0 0; text-align: left; }
+    ul.proches li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid #243342; font-size: 0.9rem; }
+    ul.proches li span { word-break: break-word; }
     details { text-align: left; margin-top: 1.5rem; color: #9fb3c8; font-size: 0.85rem; }
     details summary { cursor: pointer; }
     code { word-break: break-all; font-size: 0.75rem; }
@@ -91,6 +96,20 @@
           <summary>Voir ma cl&eacute; publique</summary>
           <code id="cle-publique"></code>
         </details>
+      </section>
+
+      <section id="bloc-proches">
+        <h2>Mes proches</h2>
+        <p class="aide">Appaire-toi en face &agrave; face : ton proche scanne ton QR avec l'appareil photo de son t&eacute;l&eacute;phone, puis tu scannes le sien.</p>
+        <button id="bouton-qr">Montrer mon QR</button>
+        <div id="zone-qr" class="partage" hidden>
+          <img id="image-qr" class="qr" alt="Mon QR Veriq" width="260" height="260">
+          <p class="aide">Mon empreinte : <span id="empreinte-qr" class="code-demande"></span></p>
+          <p class="aide">Ton proche doit voir exactement la m&ecirc;me empreinte sur son &eacute;cran avant d'ajouter.</p>
+          <button id="bouton-copier-appairage" class="secondaire">Copier mon lien d'appairage</button>
+        </div>
+        <ul id="liste-proches" class="proches"></ul>
+        <p id="aucun-proche" class="aide">Aucun proche pour l'instant.</p>
       </section>
 
       <section id="bloc-verifier">
@@ -143,25 +162,43 @@
       <button id="bouton-retour-a" class="secondaire">Retour &agrave; l'accueil</button>
     </div>
 
+    <div id="ecran-appairage" hidden>
+      <h2>Ajouter un proche</h2>
+      <div id="zone-empreinte-appairage" hidden>
+        <p>Tu as scann&eacute; la cl&eacute; d'une personne. Voici son empreinte :</p>
+        <p id="empreinte-appairage" class="empreinte"></p>
+        <p class="aide">Cette personne doit lire exactement la m&ecirc;me empreinte sur son t&eacute;l&eacute;phone. Si elle est diff&eacute;rente, n'ajoute pas.</p>
+      </div>
+      <div id="zone-ajout" hidden>
+        <label for="nom-proche">Son pr&eacute;nom</label>
+        <input id="nom-proche" type="text" maxlength="40" autocomplete="off">
+        <button id="bouton-ajouter">Ajouter &agrave; mes proches</button>
+      </div>
+      <p id="resultat-appairage" class="resultat"></p>
+      <button id="bouton-retour-p" class="secondaire">Retour &agrave; l'accueil</button>
+    </div>
+
     <p id="message" class="message"></p>
     <p class="test">Version de test : ta cl&eacute; secr&egrave;te est gard&eacute;e dans ce navigateur, sans protection mat&eacute;rielle. Ne vide pas les donn&eacute;es du navigateur, sinon tu perds ton Veriq.</p>
   </main>
 
   <script type="module">
     import init, {
-      creer_cle, cle_publique, empreinte, signer, verifier,
+      creer_cle, cle_publique, valider_cle_publique, empreinte, qr_svg, signer, verifier,
       nouveau_defi, repondre_defi, verifier_reponse
     } from "./pkg/veriq.js";
 
     const NOM_CLE = "veriq_cle_secrete";
     const NOM_DEFIS = "veriq_defis";
+    const NOM_PROCHES = "veriq_proches";
     const DUREE_DEFI_MS = 60 * 60 * 1000;
     const BASE = location.origin + location.pathname;
 
     const ecrans = {
       accueil: document.getElementById("ecran-accueil"),
       defi: document.getElementById("ecran-defi"),
-      reponse: document.getElementById("ecran-reponse")
+      reponse: document.getElementById("ecran-reponse"),
+      appairage: document.getElementById("ecran-appairage")
     };
     const ecranCreation = document.getElementById("ecran-creation");
     const ecranCle = document.getElementById("ecran-cle");
@@ -191,6 +228,23 @@
     const empreinteA = document.getElementById("empreinte-a");
     const aideA = document.getElementById("aide-a");
     const boutonRetourA = document.getElementById("bouton-retour-a");
+    const boutonQr = document.getElementById("bouton-qr");
+    const zoneQr = document.getElementById("zone-qr");
+    const imageQr = document.getElementById("image-qr");
+    const empreinteQr = document.getElementById("empreinte-qr");
+    const boutonCopierAppairage = document.getElementById("bouton-copier-appairage");
+    const listeProches = document.getElementById("liste-proches");
+    const aucunProche = document.getElementById("aucun-proche");
+    const zoneEmpreinteAppairage = document.getElementById("zone-empreinte-appairage");
+    const empreinteAppairage = document.getElementById("empreinte-appairage");
+    const zoneAjout = document.getElementById("zone-ajout");
+    const champNom = document.getElementById("nom-proche");
+    const boutonAjouter = document.getElementById("bouton-ajouter");
+    const resultatAppairage = document.getElementById("resultat-appairage");
+    const boutonRetourP = document.getElementById("bouton-retour-p");
+
+    let urlQr = null;
+    let cleEnAttente = null;
 
     /* ---------- Stockage dans le navigateur ---------- */
     function lireCle() {
@@ -216,6 +270,23 @@
     }
     function ecrireDefis(defis) {
       try { localStorage.setItem(NOM_DEFIS, JSON.stringify(defis)); } catch (e) {}
+    }
+    function lireProches() {
+      try {
+        const brut = localStorage.getItem(NOM_PROCHES);
+        const proches = brut ? JSON.parse(brut) : {};
+        return (proches && typeof proches === "object") ? proches : {};
+      } catch (e) { return {}; }
+    }
+    function ecrireProches(proches) {
+      try { localStorage.setItem(NOM_PROCHES, JSON.stringify(proches)); return true; } catch (e) { return false; }
+    }
+    function estProche(proches, cle) {
+      return Object.prototype.hasOwnProperty.call(proches, cle);
+    }
+    function nomProche(proches, cle) {
+      const fiche = proches[cle];
+      return (fiche && fiche.nom) ? String(fiche.nom) : "?";
     }
 
     /* ---------- Outils d'affichage ---------- */
@@ -286,11 +357,43 @@
       return true;
     }
 
+    /* ---------- Liste des proches ---------- */
+    function afficherProches() {
+      const proches = lireProches();
+      const cles = Object.keys(proches);
+      listeProches.textContent = "";
+      aucunProche.hidden = cles.length > 0;
+      for (const cle of cles) {
+        const nom = nomProche(proches, cle);
+        let emp = "?";
+        try { emp = empreinte(cle); } catch (e) {}
+        const ligne = document.createElement("li");
+        const info = document.createElement("span");
+        info.textContent = nom + " \u2014 " + emp;
+        const retirer = document.createElement("button");
+        retirer.className = "secondaire petit";
+        retirer.textContent = "Retirer";
+        retirer.addEventListener("click", () => {
+          if (confirm("Retirer " + nom + " de tes proches ?")) {
+            const courants = lireProches();
+            delete courants[cle];
+            ecrireProches(courants);
+            afficherProches();
+          }
+        });
+        ligne.append(info, retirer);
+        listeProches.append(ligne);
+      }
+    }
+
     /* ---------- Ecran d'accueil ---------- */
     function afficherAccueil() {
       montrer("accueil");
       zoneDefiPartage.textContent = "";
+      zoneQr.hidden = true;
+      afficherProches();
       const cle = lireCle();
+      boutonQr.hidden = !cle;
       if (cle) {
         try {
           const pub = cle_publique(cle);
@@ -302,6 +405,7 @@
           atelier.hidden = false;
           return;
         } catch (e) {
+          boutonQr.hidden = true;
           zoneMessage.textContent = "Ta cl\u00e9 enregistr\u00e9e est illisible : " + messageErreur(e);
         }
       }
@@ -340,16 +444,24 @@
         const r = verifier_reponse(code);
         const nonce = r.nonce;
         const emp = r.empreinte;
+        const clePub = r.cle_publique;
         r.free();
         const defis = lireDefis();
         if (Object.prototype.hasOwnProperty.call(defis, nonce)) {
           delete defis[nonce];
           ecrireDefis(defis);
+          const proches = lireProches();
           resultatA.className = "resultat ok";
-          resultatA.textContent = "\u2705 Preuve re\u00e7ue : cette personne contr\u00f4le bien la cl\u00e9 ci-dessous.";
+          if (estProche(proches, clePub)) {
+            const nom = nomProche(proches, clePub);
+            resultatA.textContent = "\u2705 C'est bien " + nom + ".";
+            aideA.textContent = "Cette personne contr\u00f4le la cl\u00e9 que tu as enregistr\u00e9e pour " + nom + ". Une r\u00e9ponse ne peut servir qu'une seule fois.";
+          } else {
+            resultatA.textContent = "\u2705 Preuve re\u00e7ue : cette personne contr\u00f4le bien la cl\u00e9 ci-dessous.";
+            aideA.textContent = "Cette cl\u00e9 n'est pas dans tes proches. Compare l'empreinte avec celle que tu connais d'elle, ou appaire-toi en face \u00e0 face. Une r\u00e9ponse ne peut servir qu'une seule fois.";
+          }
           empreinteA.textContent = emp;
           empreinteA.hidden = false;
-          aideA.textContent = "Compare cette empreinte avec celle que tu connais d'elle. Une r\u00e9ponse ne peut servir qu'une seule fois.";
         } else {
           resultatA.className = "resultat alerte";
           resultatA.textContent = "\u26a0\ufe0f Signature correcte, mais cette demande est inconnue sur cet appareil, p\u00e9rim\u00e9e (plus d'une heure) ou d\u00e9j\u00e0 utilis\u00e9e. Ne te fie pas \u00e0 cette r\u00e9ponse.";
@@ -361,6 +473,45 @@
       }
     }
 
+    /* ---------- Ecran "ajouter un proche" (apres un scan de QR) ---------- */
+    function afficherAppairage(code) {
+      montrer("appairage");
+      cleEnAttente = null;
+      zoneEmpreinteAppairage.hidden = true;
+      zoneAjout.hidden = true;
+      resultatAppairage.className = "resultat";
+      resultatAppairage.textContent = "";
+      let canonique;
+      try {
+        canonique = valider_cle_publique(code);
+        empreinteAppairage.textContent = empreinte(canonique);
+      } catch (e) {
+        resultatAppairage.className = "resultat ko";
+        resultatAppairage.textContent = "\u274c Ce lien d'appairage est ab\u00eem\u00e9 ou incomplet.";
+        return;
+      }
+      zoneEmpreinteAppairage.hidden = false;
+      const maCle = lireCle();
+      if (maCle) {
+        try {
+          if (cle_publique(maCle) === canonique) {
+            resultatAppairage.className = "resultat alerte";
+            resultatAppairage.textContent = "\u26a0\ufe0f C'est ta propre cl\u00e9, pas celle d'un proche.";
+            return;
+          }
+        } catch (e) {}
+      }
+      const proches = lireProches();
+      if (estProche(proches, canonique)) {
+        resultatAppairage.className = "resultat alerte";
+        resultatAppairage.textContent = "\u26a0\ufe0f Cette personne est d\u00e9j\u00e0 dans tes proches : " + nomProche(proches, canonique) + ".";
+        return;
+      }
+      cleEnAttente = canonique;
+      champNom.value = "";
+      zoneAjout.hidden = false;
+    }
+
     /* ---------- Aiguillage selon le lien ---------- */
     function route() {
       zoneMessage.textContent = "";
@@ -369,6 +520,8 @@
         afficherDefiRecu(fragment.slice(3));
       } else if (fragment.startsWith("#r=")) {
         afficherReponseRecue(fragment.slice(3));
+      } else if (fragment.startsWith("#a=")) {
+        afficherAppairage(fragment.slice(3));
       } else {
         afficherAccueil();
       }
@@ -425,8 +578,59 @@
       }
     });
 
+    boutonQr.addEventListener("click", () => {
+      zoneMessage.textContent = "";
+      const cle = lireCle();
+      if (!cle) { route(); return; }
+      try {
+        const pub = cle_publique(cle);
+        const svg = qr_svg(BASE + "#a=" + pub);
+        if (urlQr) { URL.revokeObjectURL(urlQr); }
+        urlQr = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+        imageQr.src = urlQr;
+        empreinteQr.textContent = empreinte(pub);
+        boutonCopierAppairage.textContent = "Copier mon lien d'appairage";
+        zoneQr.hidden = false;
+      } catch (e) {
+        zoneMessage.textContent = "Erreur : " + messageErreur(e);
+      }
+    });
+
+    boutonCopierAppairage.addEventListener("click", async () => {
+      const cle = lireCle();
+      if (!cle) { return; }
+      try {
+        await navigator.clipboard.writeText(BASE + "#a=" + cle_publique(cle));
+        boutonCopierAppairage.textContent = "Lien copi\u00e9 \u2713";
+      } catch (e) {
+        boutonCopierAppairage.textContent = "Copie impossible";
+      }
+    });
+
+    boutonAjouter.addEventListener("click", () => {
+      const nom = champNom.value.trim();
+      if (nom.length === 0) {
+        resultatAppairage.className = "resultat alerte";
+        resultatAppairage.textContent = "\u00c9cris d'abord son pr\u00e9nom.";
+        return;
+      }
+      if (!cleEnAttente) { return; }
+      const proches = lireProches();
+      proches[cleEnAttente] = { nom: nom, ajoute: Date.now() };
+      if (!ecrireProches(proches)) {
+        resultatAppairage.className = "resultat ko";
+        resultatAppairage.textContent = "Impossible d'enregistrer dans ce navigateur (navigation priv\u00e9e ?).";
+        return;
+      }
+      cleEnAttente = null;
+      zoneAjout.hidden = true;
+      resultatAppairage.className = "resultat ok";
+      resultatAppairage.textContent = "\u2705 " + nom + " est maintenant dans tes proches.";
+    });
+
     boutonRetourA.addEventListener("click", retourAccueil);
     boutonRetourB.addEventListener("click", retourAccueil);
+    boutonRetourP.addEventListener("click", retourAccueil);
 
     boutonSigner.addEventListener("click", () => {
       zoneMessage.textContent = "";

@@ -34,6 +34,11 @@ export function empreinte(cle_pub: string): string;
 export function nouveau_defi(): string;
 
 /**
+ * Dessine un QR code (image SVG) pour un texte, par exemple un lien d'appairage.
+ */
+export function qr_svg(texte: string): string;
+
+/**
  * Repond a un defi : signe le defi et renvoie le code de reponse "defi-clepublique-signature".
  */
 export function repondre_defi(cle_secrete: string, nonce: string): string;
@@ -42,6 +47,11 @@ export function repondre_defi(cle_secrete: string, nonce: string): string;
  * Signe un message (ECDSA P-256 avec SHA-256) ; renvoie la signature (64 octets) en hexadecimal.
  */
 export function signer(cle_secrete: string, message: string): string;
+
+/**
+ * Verifie qu'une cle publique est valide (vrai point de la courbe P-256) et la renvoie en minuscules.
+ */
+export function valider_cle_publique(cle_pub: string): string;
 
 /**
  * Verifie qu'une signature correspond bien a ce message et a cette cle publique.
@@ -62,11 +72,13 @@ export interface InitOutput {
     readonly creer_cle: () => [number, number];
     readonly empreinte: (a: number, b: number) => [number, number, number, number];
     readonly nouveau_defi: () => [number, number];
+    readonly qr_svg: (a: number, b: number) => [number, number, number, number];
     readonly repondre_defi: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly reponseverifiee_cle_publique: (a: number) => [number, number];
     readonly reponseverifiee_empreinte: (a: number) => [number, number];
     readonly reponseverifiee_nonce: (a: number) => [number, number];
     readonly signer: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly valider_cle_publique: (a: number, b: number) => [number, number, number, number];
     readonly verifier: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly verifier_reponse: (a: number, b: number) => [number, number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
